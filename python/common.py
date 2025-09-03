@@ -5,7 +5,7 @@ import socket
 import time
 import parameters_pb2 as params
 
-UDP_IP = "127.0.0.1"
+UDP_IP = "0.0.0.0"
 UDP_VESSEL_PORT = 55501
 UDP_ROV_DRY_PORT = 55502
 UDP_ROV_WET_PORT = 55522
@@ -13,9 +13,11 @@ UDP_REMOTE_PORT = 55503
 # UDP_PORTS = {"vessel":UDP_VESSEL_PORT, "rov":UDP_ROV_PORT, "remote":UDP_REMOTE_PORT}
 INTERFACES = {
     "vessel":["udp", UDP_IP, UDP_VESSEL_PORT],
-    # "vessel":["serial", "COM8", 19200],
-    "rov_dry":["udp", UDP_IP, UDP_ROV_DRY_PORT],
-    # "rov_dry":["serial", "COM9", 19200],
+    #"vessel":["serial", "COM8", 19200],
+    #"vessel":["serial", "/dev/ttyACM0", 115200],
+    #"rov_dry":["udp", "0.0.0.0", UDP_ROV_DRY_PORT],
+    "rov_dry":["udp", "127.0.0.1", UDP_ROV_DRY_PORT],
+    #"rov_dry":["serial", "/dev/ttyACM0", 115200],
     "rov_wet":["udp", UDP_IP, UDP_ROV_WET_PORT],
     "remote":["udp", UDP_IP, UDP_REMOTE_PORT],
     }
@@ -47,15 +49,18 @@ def report(proto, description=""):
 
 def sendMessage(proto, portname, port_handle=None):
     """ Send the message to a specified interface"""
-    buffer = cobs.encode(proto.SerializeToString())
+    #buffer = bytearray(cobs.encode(proto.SerializeToString()))
+    buffer = bytearray(proto.SerializeToString())
     time.sleep(WIRELESS_LATENCY)
     if INTERFACES[portname][0] == "udp":
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) # UDP
         sock.sendto(buffer, (INTERFACES[portname][1], INTERFACES[portname][2]))
         print(f"Sent UDP message to {portname} ({INTERFACES[portname][1]}:{INTERFACES[portname][2]}) - {len(buffer)} bytes")
     elif INTERFACES[portname][0] == "serial":
+        buffer.append(0x00)
         port_handle.write(buffer)
         print(f"Sent serial message to {portname} ({INTERFACES[portname][1]}) - {len(buffer)} bytes")
+        print(" ".join("%02X" % x for x in buffer))
     else:
         print(f"Interface definition not supported for {portname} - {INTERFACES[portname]}")
 

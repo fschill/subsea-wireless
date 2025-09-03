@@ -7,6 +7,7 @@ if INTERFACES[my_name][0] == "udp":
     udp_in = getUdpInput(PORTS[my_id])
 elif INTERFACES[my_name][0] == "serial":
     import serial
+    print("Opening serial port %s" % my_name[1])
     dry_serial = serial.Serial(INTERFACES[PORTS[my_id]][1], INTERFACES[PORTS[my_id]][2], timeout=0.1)
 else:
     print(f"Interface definition not supported for {my_name} - {INTERFACES[my_name]}")
@@ -21,7 +22,8 @@ for target in [2, 4]:   # Two SWiG wireless devices available, one wired, one re
     # request_stats.requests[:] = [1, 2, 55]
     request_stats.requests[:] = [1, 2, 129, 55]
     # report(request_stats)
-
+    parameter=request_stats.responses.add()
+    parameter.id = 42
 # Vessel can only communicate through ROV modem's dry interface
     if INTERFACES[my_name][0] == "serial":
         sendMessage(request_stats, "rov_dry", dry_serial)
@@ -37,19 +39,23 @@ for target in [2, 4]:   # Two SWiG wireless devices available, one wired, one re
             except socket.error:    # Presume timeout
                 pass        
         elif INTERFACES[my_name][0] == "serial":
-            data = dry_serial.read(1000)
+            data = dry_serial.read_until(b'\x00')
 
         if data:    # Naively assume "any data is all data" for demo (e.g. not reassembling from fragments etc)
             # print(f"Received: {data}" % data)
             message = params.Message()
-            message.ParseFromString(cobs.decode(data))
+            try:
+                #message.ParseFromString(cobs.decode(data[0:-1]))
+                message.ParseFromString(data[0:-1])
+            except Exception as e:
+                print("could not parse serial data:", e)
             waiting = False # Successfully parsed
             if message.target == my_id:
                 print(f"Message for me received from {message.source} ({PORTS[message.source]}) - {len(data)} bytes")
-                # print(str(message))
+                print(str(message))
                 for response in message.responses:
                     spec = get_specification(response.id)
-                    # print(response, spec)
+                    print(response, spec)
                     if spec["representation"] == "uint8" or spec["representation"] == "uint32":
                         device_status[message.source][response.id] = response.integer
                     elif spec["representation"] == "string":
@@ -66,6 +72,6 @@ for target in [2, 4]:   # Two SWiG wireless devices available, one wired, one re
 
 # print(device_status)  # unformatted for debug
 print("|       *Manufacturer Name*       | *Ver.* | *Noise* |")
-for device in [2, 4]:
-    status = device_status[device]
-    print(f'| {status[1]:<32}|  V{status[2]}.{status[129]}  |  {status[55]:^5}  |')
+#for device in [2, 4]:
+#    status = device_status[device]
+#    print(f'| {status[1]:<32}|  V{status[2]}.{status[129]}  |  {status[55]:^5}  |')
